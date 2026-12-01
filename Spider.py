@@ -1,19 +1,31 @@
 import random
+import copy
 
+#Card Formation
 SUITS = ['♠', '♥', '♦', '♣']
-RANKS = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A']
+RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K']
+
+#Setup Functions
+def choose_suits():
+    while True:
+        choice = input("How many suits? (1, 2, or 4): ")
+        if choice in ['1', '2', '4']:
+            return int(choice)
+        print("Please type 1, 2, or 4.")
 
 #Creates the base deck of 104 total cards
-def create_deck(num_suits):
+def create_deck(num_suits, seed=None):
     chosen_suits = SUITS[:num_suits]
-    #Generate unique cards
+    #Creates all the cards for the game
     deck = [(rank, suit) for suit in chosen_suits for rank in RANKS]
-    #Multiply deck to reach 104 cards
     deck *= (8 // num_suits)
-    random.shuffle(deck)   
-    #Split between table cards and stock
+    #Randomizes cards
+    rng = random.Random(seed)
+    rng.shuffle(deck)
+    #Splits the deck between the tableau and the stock
     return deck[:54], deck[54:]
 
+#Deals cards to the tableau
 def deal_tableau(tableau):
     #Create base table for columns of cards
     columns, i = [], 0
@@ -34,15 +46,24 @@ def deal_tableau(tableau):
         i += count   
     return columns
 
+#Deals a card from the stock to each column
 def deal_stock(columns, stock):
-    #Adds face up card from stock to each column
+    #Doesn't deal if empty column
+    for col in columns:
+        if len(col) == 0:
+            return False
+    #Doesn't deal if stock empty
+    if len(stock) == 0:
+        return False
     for col in columns:
         card = stock.pop()
         col.append({'card': card, 'face_up': True})
+    return True
 
 def rank_value(card):
     return RANKS.index(card[0])
 
+#Prints out the table configuration
 def show(columns):
     for i in range(len(columns)):
         col = columns[i]
@@ -59,6 +80,7 @@ def show(columns):
         #Print card columns
         print(i, ' '.join(cards))
 
+#Checks if the run is valid
 def is_valid_run(cards):
     if len(cards) == 0 or not cards[0]['face_up']:
         return False
@@ -77,9 +99,45 @@ def is_valid_run(cards):
     #Run is valid
     return True
 
+#Determines all legal moves for the tableau
+def legal_moves(columns):
+    moves = []
+    for src in range(10):
+        for start in range(len(columns[src])):
+            run = columns[src][start:]
+            if not is_valid_run(run):
+                continue
+            for dst in range(10):
+                if dst == src:
+                    continue
+                target = columns[dst]
+                if len(target) == 0 or rank_value(target[-1]['card']) == rank_value(run[0]['card']) + 1:
+                    moves.append((src, start, dst))
+    return moves
+
+#Removes completed runs from the table
+def remove_complete_runs(columns):
+    removed = 0
+    for col in columns:
+        if len(col) >= 13:
+            run = col[-13:]
+            #Remove completed run
+            if run[0]['card'][0] == 'K' and is_valid_run(run):
+                del col[-13:]
+                removed += 1
+                #Flip newly exposed card
+                if len(col) > 0:
+                    col[-1]['face_up'] = True
+    return removed
+
+#Moves valid runs across columns
 def move(columns, src, start, dst):
     #Cannot move to same column
     if src == dst:
+        return False
+    if src < 0 or src > 9 or dst < 0 or dst > 9:
+        return False
+    if start < 0 or start >= len(columns[src]):
         return False
     #Selected run
     run = columns[src][start:]
@@ -100,10 +158,32 @@ def move(columns, src, start, dst):
         columns[src][-1]['face_up'] = True   
     return True
 
+#Checks the game status and determines when end conditon has been met
+def game_status(columns, stock, completed, stalled=0, stall_limit=200):
+    if completed == 8:
+        return "win"
+    can_deal = len(stock) > 0 and all(len(col) > 0 for col in columns)
+    if not can_deal and legal_moves(columns) == []:
+        return "stuck"
+    if stalled >= stall_limit:
+        return "loop"
+    return "playing"
+
+#The loop for actively playing the game.
 def play(num_suits):
     tableau, stock = create_deck(num_suits)
     columns = deal_tableau(tableau)
+    completed = 0
     while True:
+        status = game_status(columns, stock, completed)
+        if status == "win":
+            show(columns)
+            print("You win!")
+            break
+        if status == "stuck":
+            show(columns)
+            print("No moves left")
+            break
         print()
         show(columns)
         print(f"stock: {len(stock)} cards")
@@ -113,16 +193,149 @@ def play(num_suits):
             break
         #Deal
         if cmd == ['d']:
-            if stock:
-                deal_stock(columns, stock)
+            if deal_stock(columns, stock):
+                completed += remove_complete_runs(columns)
             else:
-                print("Stock is empty.")
+                print("Can't deal: stock is empty or a column is empty.")
             continue
         try:
             src, start, dst = map(int, cmd)
             if move(columns, src, start, dst) == False:
                 print("Invalid move.")
+            else:
+                completed += remove_complete_runs(columns)
         except (ValueError, IndexError):
-            print("Type three numbers, columns 0-9.")
+            print("Type three numbers, source column, column index (zero-based), destination column.")
 
-play(4)
+#Strategy Functions
+#Chooses random move of legal moves available
+def random_strategy(moves, columns):
+    if len(moves) == 0:
+        return None
+    return random.choice(moves)
+
+#Scored heuristic strategy with lookahead bonus
+def scored_strategy(moves, columns):
+    best = None
+    best_score = 0
+    for src, start, dst in moves:
+        score = 0
+        #Reveals a face-down card
+        if start > 0 and not columns[src][start - 1]['face_up']:
+            score += 10
+        #Empties a column 
+        if start == 0 and len(columns[dst]) > 0:
+            score += 3
+        #Lands on a same-suit card
+        target = columns[dst]
+        if len(target) > 0:
+            if target[-1]['card'][1] == columns[src][start]['card'][1]:
+                score += 5
+            else:
+                score -= 6
+        #Don't break up an existing same-suit run
+        if start > 0:
+            above = columns[src][start - 1]
+            if above['face_up'] and above['card'][1] == columns[src][start]['card'][1] \
+               and rank_value(above['card']) == rank_value(columns[src][start]['card']) + 1:
+                score -= 8
+        #Moving onto an empty column with a non-King-start
+        if len(target) == 0 and start == 0:
+            score -= 10
+        if score > 0:
+            score += lookahead_bonus(columns, (src, start, dst)) * 0.5
+        if score > best_score:
+            best_score = score
+            best = (src, start, dst)
+    if best is None and any(len(c) == 0 for c in columns):
+        best = fill_empty(moves, columns)
+    return best
+
+#Fills empty columns when a deal is the optimal move, but blocked
+def fill_empty(moves, columns):
+    options = []
+    for m in moves:
+        src, start, dst = m
+        #Skips moves to non-empty destinations or full column moves
+        if len(columns[dst]) != 0 or start == 0:
+            continue
+        #Skips moves that break runs
+        above = columns[src][start - 1]
+        first = columns[src][start]
+        if above['face_up'] and above['card'][1] == first['card'][1] \
+           and rank_value(above['card']) == rank_value(first['card']) + 1:
+            continue
+        options.append(m)
+    #End game as stuck for no available options
+    if len(options) == 0:
+        return None
+    def key(m):
+        src, start, dst = m
+        reveals = not columns[src][start - 1]['face_up']
+        return (not reveals, len(columns[src]) - start)
+    return min(options, key=key)
+
+#Determines legal moves for the lookahead bonus calculation
+def lookahead_bonus(columns, move_tuple):
+    trial = copy.deepcopy(columns)
+    src, start, dst = move_tuple
+    move(trial, src, start, dst)
+    return len(legal_moves(trial))
+
+#Single Simulated Iteration
+def run_game(num_suits, seed=None, strategy=random_strategy):
+    #Initialize
+    tableau, stock = create_deck(num_suits, seed)
+    columns = deal_tableau(tableau)
+    completed = 0
+    stalled = 0
+    history = []
+    #Game loop
+    while True:
+        status = game_status(columns, stock, completed, stalled)
+        #Game complete status
+        if status != "playing":
+            return status, completed, len(stock)
+        #Strategy chosen move
+        choice = strategy(legal_moves(columns), columns)
+        #No choices, deal stock
+        if choice is None:
+            if deal_stock(columns, stock):
+                completed += remove_complete_runs(columns)
+                stalled = 0
+                continue
+            #Stock can't be dealt
+            return "stuck", completed, len(stock)
+        src, start, dst = choice
+        history.append(choice)
+        reveals = start > 0 and not columns[src][start - 1]['face_up']
+        move(columns, src, start, dst)
+        gained = remove_complete_runs(columns)
+        completed += gained
+        #Stall counter
+        if reveals or gained > 0:
+            stalled = 0
+        else:
+            stalled += 1
+
+#Full Simulation
+def run_many(num_suits, games=100, strategy=random_strategy):
+    wins = 0
+    total_runs = 0
+    total_stock = 0
+    results = {"win": 0, "stuck": 0, "loop": 0}
+    #Runs iterations of the game using set strategy
+    for seed in range(games):
+        status, completed, stock = run_game(num_suits, seed, strategy)
+        total_stock += stock
+        results[status] += 1
+        if status == "win":
+            wins += 1
+        total_runs += completed
+    #Prints final stats of the sim
+    print(f"{num_suits} suit: {wins}/{games} wins, avg runs {total_runs / games:.2f}, stock left: {total_stock / games:.2f}", results)
+
+#Driver Function
+if __name__ == "__main__":
+    run_many(1, strategy=scored_strategy)
+    input("Press Enter to exit...")
