@@ -11,7 +11,8 @@ def choose_suits():
         choice = input("How many suits? (1, 2, or 4): ")
         if choice in ['1', '2', '4']:
             return int(choice)
-        print("Please type 1, 2, or 4.")
+        else:
+            print("Please type 1, 2, or 4.")
 
 #Creates the base deck of 104 total cards
 def create_deck(num_suits, seed=None):
@@ -28,7 +29,8 @@ def create_deck(num_suits, seed=None):
 #Deals cards to the tableau
 def deal_tableau(tableau):
     #Create base table for columns of cards
-    columns, i = [], 0
+    columns = []
+    i = 0
     #Deal cards to each column from the non-stock deck
     for col in range(10):
         #First 4 columns are 6 cards, rest are 5 cards
@@ -105,13 +107,14 @@ def legal_moves(columns):
     for src in range(10):
         for start in range(len(columns[src])):
             run = columns[src][start:]
+            #Skip invalid run moves 
             if not is_valid_run(run):
                 continue
             for dst in range(10):
                 if dst == src:
                     continue
                 target = columns[dst]
-                if len(target) == 0 or rank_value(target[-1]['card']) == rank_value(run[0]['card']) + 1:
+                if (len(target) == 0) or (rank_value(target[-1]['card']) == (rank_value(run[0]['card']) + 1)):
                     moves.append((src, start, dst))
     return moves
 
@@ -135,8 +138,10 @@ def move(columns, src, start, dst):
     #Cannot move to same column
     if src == dst:
         return False
-    if src < 0 or src > 9 or dst < 0 or dst > 9:
+    #Column out of bounds
+    if (src < 0 or src > 9) or (dst < 0 or dst > 9):
         return False
+    #Start out of viable bounds
     if start < 0 or start >= len(columns[src]):
         return False
     #Selected run
@@ -145,8 +150,8 @@ def move(columns, src, start, dst):
     if not is_valid_run(run):
         return False
     target = columns[dst]
-    #If last card of target column is not 1 less than first card of moving run
-    if target and rank_value(target[-1]['card']) != rank_value(run[0]['card']) + 1:
+    #If last card of target column is not 1 greater than first card of moving run and target run is not empty
+    if (len(target) > 0) and (rank_value(target[-1]['card']) != (rank_value(run[0]['card']) + 1)):
         return False
     #Remove run from source column
     del columns[src][start:]
@@ -160,11 +165,13 @@ def move(columns, src, start, dst):
 
 #Checks the game status and determines when end conditon has been met
 def game_status(columns, stock, completed, stalled=0, stall_limit=200):
+    #8 complete decks = win
     if completed == 8:
         return "win"
-    can_deal = len(stock) > 0 and all(len(col) > 0 for col in columns)
-    if not can_deal and legal_moves(columns) == []:
+    can_deal = len(stock) > 0 and (all(len(col) > 0 for col in columns))
+    if not can_deal and len(legal_moves(columns)) == 0:
         return "stuck"
+    #Hit stall limit, infinite loop so end
     if stalled >= stall_limit:
         return "loop"
     return "playing"
@@ -182,12 +189,12 @@ def play(num_suits):
             break
         if status == "stuck":
             show(columns)
-            print("No moves left")
+            print("No moves left...")
             break
         print()
         show(columns)
         print(f"stock: {len(stock)} cards")
-        cmd = input("'src start dst', 'd' to deal, 'q' to quit: ").split()
+        cmd = input("'src(column) start(column index) dst(column)', 'd' to deal, 'q' to quit: ").split()
         #Quit
         if cmd == ['q']:
             break
@@ -196,12 +203,12 @@ def play(num_suits):
             if deal_stock(columns, stock):
                 completed += remove_complete_runs(columns)
             else:
-                print("Can't deal: stock is empty or a column is empty.")
+                print("Stock or column empty, can't deal!")
             continue
         try:
             src, start, dst = map(int, cmd)
             if move(columns, src, start, dst) == False:
-                print("Invalid move.")
+                print("Invalid move...")
             else:
                 completed += remove_complete_runs(columns)
         except (ValueError, IndexError):
@@ -236,14 +243,14 @@ def scored_strategy(moves, columns):
         #Don't break up an existing same-suit run
         if start > 0:
             above = columns[src][start - 1]
-            if above['face_up'] and above['card'][1] == columns[src][start]['card'][1] \
-               and rank_value(above['card']) == rank_value(columns[src][start]['card']) + 1:
+            #Checks run, same suit, and if card above is revealed
+            if above['face_up'] and (above['card'][1] == columns[src][start]['card'][1]) and (rank_value(above['card']) == rank_value(columns[src][start]['card']) + 1):
                 score -= 8
         #Moving onto an empty column with a non-King-start
         if len(target) == 0 and start == 0:
             score -= 10
         if score > 0:
-            score += lookahead_bonus(columns, (src, start, dst)) * 0.5
+            score += (lookahead_bonus(columns, (src, start, dst)) * 0.5)
         if score > best_score:
             best_score = score
             best = (src, start, dst)
@@ -262,18 +269,17 @@ def fill_empty(moves, columns):
         #Skips moves that break runs
         above = columns[src][start - 1]
         first = columns[src][start]
-        if above['face_up'] and above['card'][1] == first['card'][1] \
-           and rank_value(above['card']) == rank_value(first['card']) + 1:
+        if above['face_up'] and (above['card'][1] == first['card'][1]) and (rank_value(above['card']) == rank_value(first['card']) + 1):
             continue
         options.append(m)
     #End game as stuck for no available options
     if len(options) == 0:
         return None
-    def key(m):
+    def rank(m):
         src, start, dst = m
         reveals = not columns[src][start - 1]['face_up']
         return (not reveals, len(columns[src]) - start)
-    return min(options, key=key)
+    return min(options, key=rank)
 
 #Determines legal moves for the lookahead bonus calculation
 def lookahead_bonus(columns, move_tuple):
@@ -283,7 +289,7 @@ def lookahead_bonus(columns, move_tuple):
     return len(legal_moves(trial))
 
 #Single Simulated Iteration
-def run_game(num_suits, seed=None, strategy=random_strategy):
+def run_game(num_suits, seed, strategy):
     #Initialize
     tableau, stock = create_deck(num_suits, seed)
     columns = deal_tableau(tableau)
@@ -319,7 +325,7 @@ def run_game(num_suits, seed=None, strategy=random_strategy):
             stalled += 1
 
 #Full Simulation
-def run_many(num_suits, games=100, strategy=random_strategy):
+def run_many(num_suits, games, strategy):
     wins = 0
     total_runs = 0
     total_stock = 0
@@ -333,9 +339,25 @@ def run_many(num_suits, games=100, strategy=random_strategy):
             wins += 1
         total_runs += completed
     #Prints final stats of the sim
-    print(f"{num_suits} suit: {wins}/{games} wins, avg runs {total_runs / games:.2f}, stock left: {total_stock / games:.2f}", results)
+    print(f"{num_suits} suit game with {strategy.__name__}: {wins}/{games} wins, average completed runs: {total_runs / games:.2f},\nstock left: {total_stock / games:.2f}", results)
 
 #Driver Function
 if __name__ == "__main__":
-    run_many(1, strategy=scored_strategy)
-    input("Press Enter to exit...")
+    choice = ""
+    while choice != "1" and choice != "2":
+        choice = input("Play(1) or Sim(2)? ")
+        if choice != "1" and choice != "2":
+            print("Try again... Only 1 or 2 accepted.")
+    
+    if choice == "1":
+        play(choose_suits())
+        input("Press Enter to exit...")
+    else:
+        run_many(1, 1000, random_strategy)
+        run_many(1, 1000, scored_strategy)
+        run_many(2, 1000, random_strategy)
+        run_many(2, 1000, scored_strategy)
+        run_many(4, 1000, random_strategy)
+        run_many(4, 1000, scored_strategy)
+        input("Press Enter to exit...")
+    
