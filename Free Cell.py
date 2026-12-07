@@ -1,3 +1,4 @@
+
 import random
 from copy import deepcopy
 import pandas as pd
@@ -322,30 +323,239 @@ def simulate_games(strategy,game_seeds,strategy_seed = 1998, max_moves = 1000):
     results = []
     
     for run, seed in enumerate(game_seeds):
-        result = simulate(random_strategy,game_seed=seed,strategy_seed=strategy_seed+run,max_moves=1000)
+        result = simulate(strategy,game_seed=seed,strategy_seed=strategy_seed+run,max_moves=1000)
         result["strategy"]  = strategy.__name__
         result["max_moves"] = max_moves
         results.append(result)
     return results
 
 
-results = simulate_games(
+
+
+
+def foundation_first_strategy(game,moves,rng):
+    if len(moves) == 0:
+        return None
+    foundation_moves = [move for move in moves if move["type"] in ("column_to_foundation","freecell_to_foundation")]
+    if len(foundation_moves) != 0:
+        return rng.choice(foundation_moves)
+    else:
+        return rng.choice(moves)
+
+
+def prioritze_freecell_strategy(game,moves,rng):
+    if len(moves) == 0:
+        return None
+    foundation_moves = [move for move in moves if move["type"] in ("column_to_foundation","freecell_to_foundation")]
+    if len(foundation_moves) != 0:
+        return rng.choice(foundation_moves)
+    freecell_to_column_moves = [move for move in moves if move["type"] == "freecell_to_column"]
+    if len(freecell_to_column_moves) !=0:
+        return rng.choice(freecell_to_column_moves)
+    else:
+        return rng.choice(moves)
+
+
+
+
+game_seeds = range(10000, 11000)
+
+random_results = simulate_games(
     random_strategy,
-    game_seeds=range(1998, 2018),
+    game_seeds=game_seeds,
     strategy_seed=42,
     max_moves=1000
 )
 
 
 
-simulation_results = pd.DataFrame(results)
+random_results = pd.DataFrame(random_results)
+
+foundation_results = simulate_games(
+    foundation_first_strategy,
+    game_seeds=game_seeds,
+    strategy_seed=42,
+    max_moves=1000
+)
+
+simulation_results_foundation_first = pd.DataFrame(foundation_results)
+
+results_freecell_priority = simulate_games(
+    prioritze_freecell_strategy,
+    game_seeds=game_seeds,
+    strategy_seed=42,
+    max_moves=1000
+)
 
 
-print("Games played:", len(simulation_results))
-print("Games won:", simulation_results["won"].sum())
-print("Win rate (%):", 100 * simulation_results["won"].mean())
-print("Average foundation cards:", simulation_results["foundation_cards"].mean())
-print("Average moves played:", simulation_results["moves"].mean())
 
-print("\nStopping reasons:")
-print(simulation_results["stop_reason"].value_counts())
+
+
+def ace_blocker_count(game):
+    blocking_cards = 0
+    for column in game["columns"]:
+        for i,card in enumerate(column):
+            if card["card"][0] == "A":
+                blocking_cards += len(column) - i - 1
+    return blocking_cards
+
+
+
+def score_game(game):
+    foundation_cards = sum([len(pile) for pile in game["foundations"].values()])
+    empty_freecells = sum(cell is None for cell in game["free_cells"])
+    empty_columns = sum(len(column) == 0 for column in game["columns"])
+    return (10*foundation_cards + 2*empty_freecells + 5*empty_columns -3*ace_blocker_count(game))
+
+
+def lookahead_strategy(game,moves,rng):
+    from copy import deepcopy
+    best_score = -float("inf")
+    if len(moves) == 0:
+        return None
+    best_moves = []
+    for move in moves:
+
+        test_game = deepcopy(game)
+        if not apply_move(test_game,move):
+            raise RuntimeError(f"Move was rejected: {move}")
+        candidate = score_game(test_game)
+        if candidate>best_score:
+            best_score = candidate
+            best_moves = [move]
+        elif candidate == best_score:
+            best_moves.append(move)
+    return rng.choice(best_moves)
+
+
+
+def game_state_key(game):
+    column_key = tuple(
+        tuple(card["card"] for card in column) for column in game["columns"]
+    )
+    freecell_key = tuple(None if cell is None else cell["card"] for  cell in game["free_cells"])
+    foundation_keys = tuple(len(game["foundations"][suit]) for suit in suits)
+    return column_key, freecell_key, foundation_keys
+
+
+def lookahead_strategy_with_memory(game,moves,rng):
+    from copy import deepcopy
+    best_score = -float("inf")
+    if len(moves) == 0:
+        return None
+    visits = game.setdefault("state_visits",{})
+    current_key = game_state_key(game)
+    visits[current_key] = visits.get(current_key,0) + 1
+    best_moves = []
+    for move in moves:
+        test_game = deepcopy({name: game[name] for name in ("columns","free_cells","foundations")})
+        if not apply_move(test_game,move):
+            raise RuntimeError(f"Move was rejected: {move}")
+        candidate = (score_game(test_game) - 5* visits.get(game_state_key(test_game),0))
+        if candidate>best_score:
+            best_score = candidate
+            best_moves = [move]
+        elif candidate == best_score:
+            best_moves.append(move)
+    return rng.choice(best_moves)
+
+
+
+
+
+
+lookahead_results = simulate_games(
+    lookahead_strategy,
+    game_seeds=game_seeds,
+    strategy_seed=42,
+    max_moves=1000
+)
+
+memory_results = simulate_games(
+    lookahead_strategy_with_memory,
+    game_seeds=game_seeds,
+    strategy_seed=42,
+    max_moves=1000
+)
+
+
+
+
+comparison_results = pd.concat(
+    [
+        pd.DataFrame(random_results),
+        pd.DataFrame(foundation_results),
+        pd.DataFrame(results_freecell_priority),
+        pd.DataFrame(lookahead_results),
+        pd.DataFrame(memory_results)
+    ],
+    ignore_index=True
+)
+
+
+
+
+comparison_summary = comparison_results.groupby("strategy").agg(
+    games=("won", "size"),
+    games_won=("won", "sum"),
+    average_foundation_cards=("foundation_cards", "mean"),
+    win_rate = ("won","mean"),
+    average_moves = ("moves","mean")
+)
+
+
+comparison_summary["win_rate"] *= 100
+
+print(comparison_summary.round(2))
+
+stopping_summary = pd.crosstab(
+    comparison_results["strategy"],
+    comparison_results["stop_reason"]
+)
+
+print(stopping_summary)
+comparison_results.boxplot(
+    column="foundation_cards",
+    by="strategy",
+    figsize=(9, 5)
+)
+
+import matplotlib.pyplot  as plt
+
+comparison_results.boxplot(
+    column="foundation_cards",
+    by="strategy",
+    figsize=(9, 5)
+)
+
+plt.suptitle("") 
+plt.title("Total Foundation Cards by Strategy")
+plt.xlabel("Strategy")
+plt.ylabel("Number of Foundation Cards")
+plt.tight_layout()
+plt.show()
+
+results_paired = comparison_results.pivot( index = "game_seed",
+columns = "strategy",values = "foundation_cards")
+
+
+def foundation_blocker_count(game):
+    foundation_blocking_cards = 0
+    for column in game["columns"]:
+        for i,card in enumerate(column):
+            if card["card"][0] == "A":
+                blocking_cards += len(column) - i - 1
+    return blocking_cards
+
+
+
+
+
+
+
+
+
+
+
+
+
