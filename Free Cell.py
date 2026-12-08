@@ -4,7 +4,7 @@
 import random
 from copy import deepcopy
 import pandas as pd
-
+game_seeds = range(10000, 11000)
 suits = ["♠", "♥", "♦", "♣"]
 ranks = ["A","2","3","4","5","6","7","8","9","10","J","Q","K"]
 def create_deck():
@@ -325,7 +325,7 @@ def simulate_games(strategy,game_seeds,strategy_seed = 1998, max_moves = 1000):
     results = []
     
     for run, seed in enumerate(game_seeds):
-        result = simulate(strategy,game_seed=seed,strategy_seed=strategy_seed+run,max_moves=1000)
+        result = simulate(strategy,game_seed=seed,strategy_seed=strategy_seed+run,max_moves=max_moves)
         result["strategy"]  = strategy.__name__
         result["max_moves"] = max_moves
         results.append(result)
@@ -366,7 +366,7 @@ def prioritze_freecell_strategy(game,moves,rng):
 
 
 
-game_seeds = range(10000, 11000)
+
 
 
 
@@ -446,27 +446,28 @@ def lookahead_strategy_with_memory(game,moves,rng):
 
 
 
-# lookahead_results = simulate_games(
-#     lookahead_strategy,
-#     game_seeds=game_seeds,
-#     strategy_seed=42,
-#     max_moves=1000
-# )
-# pd.DataFrame(lookahead_strategy).to_csv(
-#     "lookahead_results.csv",
-#     index=False
-# )
-# memory_results = simulate_games(
-#     lookahead_strategy_with_memory,
-#     game_seeds=game_seeds,
-#     strategy_seed=42,
-#     max_moves=1000
-# )
+lookahead_results = simulate_games(
+    lookahead_strategy,
+    game_seeds=game_seeds,
+    strategy_seed=42,
+    max_moves=1000
+)
+pd.DataFrame(lookahead_results).to_csv(
+    "lookahead_results.csv",
+    index=False
+)
 
-# pd.DataFrame(memory_results).to_csv(
-#     "memory_results.csv",
-#     index=False
-# )
+memory_results = simulate_games(
+    lookahead_strategy_with_memory,
+    game_seeds=game_seeds,
+    strategy_seed=42,
+    max_moves=1000
+)
+
+pd.DataFrame(memory_results).to_csv(
+    "memory_results.csv",
+    index=False
+)
 
 
 
@@ -559,67 +560,67 @@ def lookahead_strategy_with_memory3(game,moves,rng):
 
 
 
-# random_results = simulate_games(
-#     random_strategy,
-#     game_seeds=game_seeds,
-#     strategy_seed=42,
-#     max_moves=1000
-# )
+random_results = simulate_games(
+    random_strategy,
+    game_seeds=game_seeds,
+    strategy_seed=42,
+    max_moves=1000
+)
 
 
 
-# pd.DataFrame(random_results).to_csv(
-#     "random_results.csv",
-#     index=False
-# )
-# # foundation_results = simulate_games(
-# #     foundation_first_strategy,
-# #     game_seeds=game_seeds,
-# #     strategy_seed=42,
-# #     max_moves=1000
-# # )
+pd.DataFrame(random_results).to_csv(
+    "random_results.csv",
+    index=False
+)
+foundation_results = simulate_games(
+    foundation_first_strategy,
+    game_seeds=game_seeds,
+    strategy_seed=42,
+    max_moves=1000
+)
 
-# # simulation_results_foundation_first = pd.DataFrame(foundation_results)
+simulation_results_foundation_first = pd.DataFrame(foundation_results)
 
-# # results_freecell_priority = simulate_games(
-# #     prioritze_freecell_strategy,
-# #     game_seeds=game_seeds,
-# #     strategy_seed=42,
-# #     max_moves=1000
-# # )
-# pd.DataFrame(results_freecell_priority).to_csv(
-#     "results_freecell_priority.csv",
-#     index=False
-# )
-
-
-
-
-# memory2_results = simulate_games(
-#     lookahead_strategy_with_memory2,
-#     game_seeds=game_seeds,
-#     strategy_seed=42,
-#     max_moves=1000
-# )
-
-# pd.DataFrame(memory2_results).to_csv(
-#     "memory2_results.csv",
-#     index=False
-# )
-
-
-# memory3_results = simulate_games(
-#     lookahead_strategy_with_memory3,
-#     game_seeds=game_seeds,
-#     strategy_seed=42,
-#     max_moves=1000)
+results_freecell_priority = simulate_games(
+    prioritze_freecell_strategy,
+    game_seeds=game_seeds,
+    strategy_seed=42,
+    max_moves=1000
+)
+pd.DataFrame(results_freecell_priority).to_csv(
+    "results_freecell_priority.csv",
+    index=False
+)
 
 
 
-# pd.DataFrame(memory3_results).to_csv(
-#     "memory3_results.csv",
-#     index=False
-# )
+
+memory2_results = simulate_games(
+    lookahead_strategy_with_memory2,
+    game_seeds=game_seeds,
+    strategy_seed=42,
+    max_moves=1000
+)
+
+pd.DataFrame(memory2_results).to_csv(
+    "memory2_results.csv",
+    index=False
+)
+
+
+memory3_results = simulate_games(
+    lookahead_strategy_with_memory3,
+    game_seeds=game_seeds,
+    strategy_seed=42,
+    max_moves=1000)
+
+
+
+pd.DataFrame(memory3_results).to_csv(
+    "memory3_results.csv",
+    index=False
+)
 
 
 
@@ -667,18 +668,18 @@ def lookahead_strategy_with_memory4(game,moves,rng):
 
 
 
-# memory4_results = simulate_games(
-#     lookahead_strategy_with_memory4,
-#     game_seeds=game_seeds,
-#     strategy_seed=42,
-#     max_moves=1000
-# )
+memory4_results = simulate_games(
+    lookahead_strategy_with_memory4,
+    game_seeds=game_seeds,
+    strategy_seed=42,
+    max_moves=1000
+)
 
 
-# pd.DataFrame(memory_results).to_csv(
-#     "memory4_results.csv",
-#     index=False
-# )
+pd.DataFrame(memory4_results).to_csv(
+    "memory4_results.csv",
+    index=False
+)
 
 
 def next_best_score(game, visits):
@@ -733,26 +734,26 @@ def lookahead_strategy_with_memory5(game,moves,rng):
 
 
 
-# memory5_results = simulate_games(
-#     lookahead_strategy_with_memory5,
-#     game_seeds= game_seeds,
-#     strategy_seed=42,
-#     max_moves=1000
-# )
+memory5_results = simulate_games(
+    lookahead_strategy_with_memory5,
+    game_seeds= game_seeds,
+    strategy_seed=42,
+    max_moves=1000
+)
 
 
 
 
-# pd.DataFrame(memory5_results).to_csv(
-#     "memory5_results.csv",
-#     index=False
-# )
+pd.DataFrame(memory5_results).to_csv(
+    "memory5_results.csv",
+    index=False
+)
 
 
-score_weights = {"foundation":10,
+optimal_weights = {"foundation":10,
                  "freecell":2,
                  "column":5,
-                 "blocker":3,
+                 "blocker":1,
                  "visit":5}
 
 def weighted_score(game,weights):
@@ -769,7 +770,7 @@ def weighted_score(game,weights):
 def next_best_score2(game, visits,weights = None):
     from copy import deepcopy
     if weights is None:
-        weights = score_weights
+        weights = optimal_weights
     if game_won(game):
         return float("inf")
     moves = legal_move(game)
@@ -796,7 +797,7 @@ def next_best_score2(game, visits,weights = None):
 def lookahead_strategy_with_memory5_optim(game,moves,rng,weights = None):
     from copy import deepcopy
     if weights is None:
-        weights = score_weights
+        weights = optimal_weights
     best_score = -float("inf")
     if len(moves) == 0:
         return None
@@ -823,60 +824,18 @@ def lookahead_strategy_with_memory5_optim(game,moves,rng,weights = None):
 
 
 
-from functools import partial
+memory5optim_results = simulate_games(
+    lookahead_strategy_with_memory5_optim,
+    game_seeds=game_seeds,
+    strategy_seed=42,
+    max_moves=1000
+)
 
-tuning_seeds = range(10000, 10100)
+pd.DataFrame(memory5optim_results).to_csv(
+    "memory5optim_results.csv",
+    index=False
+)
 
-base_weights = score_weights.copy()
-base_weights["blocker"] = 1
-
-baseline = pd.read_csv("tuning_blocker_1.csv")
-
-search_results = [{
-    "freecell": 2,
-    "games": len(baseline),
-    "wins": int(baseline["won"].sum())
-}]
-
-for freecell in (1, 4):
-    trial_weights = base_weights.copy()
-    trial_weights["freecell"] = freecell
-
-
-    trial_strategy = partial(
-        lookahead_strategy_with_memory5_optim,
-        weights=trial_weights
-    )
-    trial_strategy.__name__ = f"v5_b1_freecell_{freecell}"
-
-    print(f"Testing freecell weight {freecell}", flush=True)
-
-    results = simulate_games(
-        trial_strategy,
-        game_seeds=tuning_seeds,
-        strategy_seed=42,
-        max_moves=1000
-    )
-
-    frame = pd.DataFrame(results)
-
-    for name, value in trial_weights.items():
-        frame[f"weight_{name}"] = value
-
-    frame.to_csv(f"tuning_freecell_b1_{freecell}.csv", index=False)
-
-    wins = int(frame["won"].sum())
-    search_results.append({
-        "freecell": freecell,
-        "games": len(frame),
-        "wins": wins
-    })
-
-    leaderboard = pd.DataFrame(search_results)
-    leaderboard = leaderboard.sort_values("wins", ascending=False)
-    leaderboard.to_csv("freecell_weight_search_b1.csv", index=False)
-
-    print(leaderboard, flush=True)
 
 
 # comparison_results = pd.concat(
@@ -909,27 +868,4 @@ for freecell in (1, 4):
 
 # print(stopping_summary)
 
-
-
-
-# comparison_results.boxplot(
-#     column="foundation_cards",
-#     by="strategy",
-#     figsize=(9, 5)
-# )
-
-# import matplotlib.pyplot  as plt
-
-# comparison_results.boxplot(
-#     column="foundation_cards",
-#     by="strategy",
-#     figsize=(9, 5)
-# )
-
-# plt.suptitle("") 
-# plt.title("Total Foundation Cards by Strategy")
-# plt.xlabel("Strategy")
-# plt.ylabel("Number of Foundation Cards")
-# plt.tight_layout()
-# plt.show()
 
