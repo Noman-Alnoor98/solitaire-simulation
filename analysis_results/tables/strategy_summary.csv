@@ -1,0 +1,11 @@
+strategy,games,games_won,win_rate,average_foundation_cards,average_moves
+lookahead_strategy_with_memory5_optim,1000,152,15.2,16.2,773.517
+lookahead_strategy_with_memory5,1000,152,15.2,14.768,659.683
+lookahead_strategy_with_memory3,1000,98,9.8,10.895,549.216
+lookahead_strategy_with_memory4,1000,91,9.1,10.526,547.272
+lookahead_strategy_with_memory2,1000,72,7.199999999999999,9.602,392.099
+foundation_first_strategy,1000,7,0.7000000000000001,3.181,422.234
+lookahead_strategy_with_memory,1000,6,0.6,6.094,479.132
+random_strategy,1000,2,0.2,2.932,439.788
+lookahead_strategy,1000,0,0.0,4.418,680.997
+prioritze_freecell_strategy,1000,0,0.0,2.361,431.973

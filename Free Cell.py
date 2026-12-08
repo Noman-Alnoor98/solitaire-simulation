@@ -1,6 +1,6 @@
 
 
-
+### Plese note that the simulations in this file take a really, REALLY! long time to run so run the script at your own peril.
 import random
 from copy import deepcopy
 import pandas as pd

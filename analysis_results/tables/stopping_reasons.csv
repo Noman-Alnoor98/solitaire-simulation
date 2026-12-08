@@ -1,0 +1,11 @@
+strategy,game_won,no_moves_left,move_limit_reached
+lookahead_strategy_with_memory5_optim,152,121,727
+lookahead_strategy_with_memory5,152,215,633
+lookahead_strategy_with_memory3,98,383,519
+lookahead_strategy_with_memory4,91,385,524
+lookahead_strategy_with_memory2,72,569,359
+foundation_first_strategy,7,591,402
+lookahead_strategy_with_memory,6,534,460
+random_strategy,2,576,422
+lookahead_strategy,0,323,677
+prioritze_freecell_strategy,0,580,420
